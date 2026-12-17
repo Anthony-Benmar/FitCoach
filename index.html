@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.17/dist/lenis.min.js" integrity="sha384-4EgXbGZLDwcPHcRGrHOxm1OvumWUqhr/ts6eapdZnak6ORZAsSE3fMd0niykaSkw" crossorigin="anonymous" defer></script>
+  <script src="translations.js" defer></script>
   <script src="main.js" defer></script>
 </head>
 <body>
@@ -24,6 +25,18 @@
         <a href="#/clases" data-route="/clases">Clases</a>
         <a href="#/blog" data-route="/blog">Blog</a>
         <a href="#/contacto" data-route="/contacto">Contacto</a>
+        <div class="preferences" data-no-translate>
+          <button class="language-toggle" type="button" aria-label="Cambiar idioma a inglés">ES / EN</button>
+          <div class="theme-control">
+            <button class="theme-toggle" type="button" aria-label="Cambiar tema" aria-expanded="false" aria-controls="theme-message">
+              <span class="theme-sun" aria-hidden="true">☀</span><span class="theme-moon" aria-hidden="true">☾</span>
+            </button>
+            <div class="theme-message" id="theme-message" hidden>
+              <p role="status" aria-live="polite"></p>
+              <button class="theme-confirm" type="button"></button>
+            </div>
+          </div>
+        </div>
       </nav>
       <a class="nav-cta button-outline" href="#/contacto">Empezar <span aria-hidden="true">↗</span></a>
     </div>

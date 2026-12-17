@@ -24,7 +24,153 @@ const main = document.querySelector("#contenido");
 const nav = document.querySelector("#navigation");
 const menuButton = document.querySelector(".menu-toggle");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const languageButton = document.querySelector(".language-toggle");
+const themeButton = document.querySelector(".theme-toggle");
+const themeMessage = document.querySelector(".theme-message");
+const themeConfirm = document.querySelector(".theme-confirm");
+const originals = new WeakMap();
+const themeMessages = {
+  light: [
+    "¡Advertencia: el modo claro emite muchísima luz!",
+    "¡Atención: se aproxima el modo claro! No lo intentes en casa.",
+    "Solo profesionales pueden soportar tanto brillo. ¡Usa gafas de sol!",
+    "¡Prepárate! El modo claro hará que todo brille más que tu futuro.",
+    "Activando el modo claro... ¿Tus ojos están preparados?"
+  ],
+  dark: [
+    "¿Modo claro? Pensé que habías perdido la cabeza... ¡Bienvenido de nuevo al lado oscuro!",
+    "Cambiando al modo oscuro... ¿Cómo era la vida del lado luminoso?",
+    "¡Modo oscuro activado! Te lo agradezco de corazón, y mis ojos también.",
+    "Bienvenido de nuevo a las sombras. ¿Cómo era la vida bajo la luz?",
+    "¡Modo oscuro activado! Alguien que entiende la verdadera sofisticación."
+  ]
+};
+let language = "es";
+let theme = "dark";
+let themeMessageType = null;
+let themeMessageIndex = 0;
+let pageTitle = "Inicio";
 let lenis = null;
+
+try {
+  language = localStorage.getItem("impulso-language") === "en" ? "en" : "es";
+  theme = localStorage.getItem("impulso-theme") === "light" ? "light" : "dark";
+} catch (error) {
+  console.warn("No se pudieron cargar las preferencias.", error);
+}
+
+function savePreference(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (error) {
+    console.warn("No se pudo guardar la preferencia.", error);
+  }
+}
+
+function translate(text) {
+  if (language === "es") return text;
+  if (english[text]) return english[text];
+  const image = text.match(/^Imagen ilustrativa de transformación (\d+)$/);
+  if (image) return `Illustrative transformation image ${image[1]}`;
+  const detail = " La duración, modalidad y disponibilidad se acuerdan según tus necesidades.";
+  if (text.endsWith(detail)) {
+    const description = text.slice(0, -detail.length);
+    return `${english[description] || description} ${english[detail.trim()]}`;
+  }
+  return text;
+}
+
+function updateMenuLabel() {
+  menuButton.setAttribute("aria-label", translate(menuButton.getAttribute("aria-expanded") === "true" ? "Cerrar menú" : "Abrir menú"));
+}
+
+function updatePreferences() {
+  document.documentElement.lang = language;
+  document.documentElement.dataset.theme = theme;
+  languageButton.textContent = language === "es" ? "ES / EN" : "EN / ES";
+  languageButton.setAttribute("aria-label", language === "es" ? "Cambiar idioma a inglés" : "Change language to Spanish");
+  themeButton.setAttribute("aria-label", language === "es" ? "Cambiar tema" : "Change theme");
+  if (themeMessageType) {
+    themeMessage.querySelector("p").textContent = translate(themeMessages[themeMessageType][themeMessageIndex]);
+  }
+  themeConfirm.textContent = language === "es" ? "Activar modo claro" : "Use light mode";
+  themeConfirm.hidden = themeMessageType !== "light";
+  updateMenuLabel();
+}
+
+function showThemeMessage(type) {
+  themeMessageType = type;
+  themeMessageIndex = Math.floor(Math.random() * themeMessages[type].length);
+  themeMessage.hidden = false;
+  themeButton.setAttribute("aria-expanded", "true");
+  updatePreferences();
+}
+
+function closeThemeMessage() {
+  themeMessageType = null;
+  themeMessage.hidden = true;
+  themeButton.setAttribute("aria-expanded", "false");
+}
+
+function translatePage() {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentElement.closest("[data-no-translate], script, style")) continue;
+    if (!originals.has(node)) originals.set(node, node.nodeValue);
+    const original = originals.get(node);
+    const text = original.trim();
+    if (text) node.nodeValue = original.replace(text, translate(text));
+  }
+  document.querySelectorAll("[alt], [aria-label], meta[name='description']").forEach(element => {
+    if (element === menuButton || element.closest("[data-no-translate]")) return;
+    const attribute = element.matches("meta") ? "content" : element.hasAttribute("alt") ? "alt" : "aria-label";
+    let attributes = originals.get(element);
+    if (!attributes) {
+      attributes = {};
+      originals.set(element, attributes);
+    }
+    if (!(attribute in attributes)) attributes[attribute] = element.getAttribute(attribute);
+    element.setAttribute(attribute, translate(attributes[attribute]));
+  });
+  document.title = `${translate(pageTitle)} | Impulso`;
+  updatePreferences();
+}
+
+languageButton.addEventListener("click", () => {
+  language = language === "es" ? "en" : "es";
+  savePreference("impulso-language", language);
+  translatePage();
+});
+themeButton.addEventListener("click", () => {
+  if (theme === "light") {
+    theme = "dark";
+    savePreference("impulso-theme", theme);
+    showThemeMessage("dark");
+  } else if (themeMessageType === "light") {
+    closeThemeMessage();
+  } else {
+    showThemeMessage("light");
+  }
+});
+themeConfirm.addEventListener("click", () => {
+  theme = "light";
+  savePreference("impulso-theme", theme);
+  closeThemeMessage();
+  updatePreferences();
+  themeButton.focus();
+});
+document.addEventListener("click", event => {
+  if (!event.target.closest(".theme-control")) {
+    closeThemeMessage();
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !themeMessage.hidden) {
+    closeThemeMessage();
+    themeButton.focus();
+  }
+});
 
 // Suaviza la rueda sin modificar el desplazamiento táctil ni la preferencia de accesibilidad.
 function updateSmoothScrolling() {
@@ -83,14 +229,15 @@ function render() {
   } else {
     main.innerHTML = pages[route] ? pages[route]() : `${intro("Página no encontrada", "No encontramos esta página", "Puedes volver al inicio y seguir explorando.")}<section class="section"><div class="container">${button("Volver al inicio", "#/")}</div></section>`;
   }
-  document.title = `${service?.title || article?.title || ({ "/": "Inicio", "/sobre-mi": "Sobre mí", "/clases": "Clases", "/blog": "Blog", "/paquetes": "Planes", "/contacto": "Contacto", "/privacidad": "Privacidad" }[route] || "Página no encontrada")} | Impulso`;
+  pageTitle = service?.title || article?.title || ({ "/": "Inicio", "/sobre-mi": "Sobre mí", "/clases": "Clases", "/blog": "Blog", "/paquetes": "Planes", "/contacto": "Contacto", "/privacidad": "Privacidad" }[route] || "Página no encontrada");
   nav.querySelectorAll("a").forEach(link => {
     const active = link.dataset.route === route || (link.dataset.route !== "/" && route.startsWith(`${link.dataset.route}/`));
     if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   });
   nav.classList.remove("open");
   menuButton.setAttribute("aria-expanded", "false");
-  menuButton.setAttribute("aria-label", "Abrir menú");
+  closeThemeMessage();
+  translatePage();
   if (lenis) {
     lenis.resize();
     lenis.scrollTo(0, { immediate: true, force: true });
@@ -119,7 +266,7 @@ function render() {
 menuButton.addEventListener("click", () => {
   const open = nav.classList.toggle("open");
   menuButton.setAttribute("aria-expanded", String(open));
-  menuButton.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
+  updateMenuLabel();
 });
 document.querySelector(".skip-link").addEventListener("click", event => {
   event.preventDefault();
@@ -160,7 +307,7 @@ nav.addEventListener("click", event => {
   if (event.target.closest("a")) {
     nav.classList.remove("open");
     menuButton.setAttribute("aria-expanded", "false");
-    menuButton.setAttribute("aria-label", "Abrir menú");
+    updateMenuLabel();
   }
 });
 window.addEventListener("hashchange", render);
